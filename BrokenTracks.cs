@@ -1,6 +1,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net.Http;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -10,6 +11,7 @@ using UnityEngine;
 using ZeepkistClient;
 using ZeepkistNetworking;
 using ZeepSDK.Chat;
+using ZeepSDK.Crashlytics;
 using ZeepSDK.Messaging;
 
 namespace BrokenTracks
@@ -194,6 +196,15 @@ namespace BrokenTracks
         //Sets the nextlevel when skippings, changing nextmap, or changing/loading playlist
         public static void OnAcceptPlaylist(PlaylistMenu instance)
         {
+            if (instance.nextPlayListIndex < 0 || instance.nextPlayListIndex > instance.thePlaylist.Count)
+            {
+                Plugin.Instance.Log("OnAccptPlaylist() NextPlaylist index negative or greater than Playlist. Index: "+instance.nextPlayListIndex+" Count: "+instance.thePlaylist.Count, 2);
+                CrashlyticsApi.LeaveBreadcrumb("OnAccptPlaylist() NextPlaylist index negative or greater than Playlist.",
+                    new Dictionary<string, object>() { { "instance", instance } });
+                try { throw new InvalidOperationException("BrokenTracks"); } catch (Exception ex) { CrashlyticsApi.Notify(ex); }
+                return;
+            }
+            
             OnlineZeeplevel nextZeeplevel = instance.thePlaylist[instance.nextPlayListIndex];
             Plugin.Instance.Log(" Accepted Playlist to "+nextZeeplevel.UID, 2);
             nextLevelUID = nextZeeplevel.UID;
@@ -215,7 +226,16 @@ namespace BrokenTracks
                 Plugin.Instance.Log("Not connected, or not master/host, skipping logic.", 2);
                 return;
             }
-            
+
+            if (lobby.NextPlaylistIndex < 0 || lobby.NextPlaylistIndex > lobby.Playlist.Count)
+            {
+                Plugin.Instance.Log("OnDoStart() NextPlaylist index negative or greater than Playlist. Index: "+lobby.NextPlaylistIndex+" Count: "+lobby.Playlist.Count, 2);
+                CrashlyticsApi.LeaveBreadcrumb("OnDoStart() NextPlaylist index negative or greater than Playlist.",
+                    new Dictionary<string, object>() { { "lobby", lobby } });
+                try { throw new InvalidOperationException("BrokenTracks"); } catch (Exception ex) { CrashlyticsApi.Notify(ex); }
+                return;
+            }
+
             //command use to skip randomly, unable to detect intented map loading, prevent problems
             if (skippedRandomly)
             {
@@ -327,6 +347,14 @@ namespace BrokenTracks
 
             if (lobby.CurrentPlaylistIndex != packet.CurrentIndex)
             {
+                if (packet.CurrentIndex < 0 || packet.CurrentIndex > lobby.Playlist.Count)
+                {
+                    Plugin.Instance.Log("OnChangeLobbyPlaylistIndex() NextPlaylist index negative or greater than Playlist. Index: "+packet.CurrentIndex+" Count: "+lobby.Playlist.Count, 2);
+                    CrashlyticsApi.LeaveBreadcrumb("OnChangeLobbyPlaylistIndext() NextPlaylist index negative or greater than Playlist.",
+                        new Dictionary<string, object>() { { "lobby", lobby }, { "packet", packet } });
+                    try { throw new InvalidOperationException("BrokenTracks"); } catch (Exception ex) { CrashlyticsApi.Notify(ex); }
+                    return;
+                }
                 if (packet.CurrentIndex >= 0 && packet.CurrentIndex < lobby.Playlist.Count)
                 {
                     nextLevelUID = lobby.Playlist[packet.CurrentIndex].UID;
